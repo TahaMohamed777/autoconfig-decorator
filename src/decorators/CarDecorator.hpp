@@ -1,0 +1,25 @@
+#pragma once
+
+#include "components/Car.hpp"
+
+struct FeatureDetails {
+    const char* id;
+    const char* name;
+    const char* className;
+    const char* category;
+    const char* description;
+    const char* icon;
+    int cost;
+};
+
+class CarDecorator : public Car {
+public:
+    explicit CarDecorator(CarPtr car);
+    std::string getDescription() const override;
+    int getCost() const override;
+    const Car& wrappedCar() const;
+    virtual const FeatureDetails& details() const = 0;
+
+private:
+    CarPtr wrapped_;
+};
