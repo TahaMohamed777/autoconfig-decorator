@@ -1,6 +1,7 @@
 #pragma once
 
 #include "models/Configuration.hpp"
+#include "payments/PaymentStrategy.hpp"
 
 #include <QObject>
 #include <QUrl>
@@ -20,6 +21,8 @@ class ConfiguratorController final : public QObject {
     Q_PROPERTY(int basePrice READ basePrice NOTIFY configurationChanged)
     Q_PROPERTY(int optionsPrice READ optionsPrice NOTIFY configurationChanged)
     Q_PROPERTY(int totalPrice READ totalPrice NOTIFY configurationChanged)
+    Q_PROPERTY(int paymentMethod READ paymentMethod NOTIFY paymentChanged)
+    Q_PROPERTY(QVariantMap paymentQuote READ paymentQuote NOTIFY paymentChanged)
     Q_PROPERTY(QString message READ message NOTIFY messageChanged)
     Q_PROPERTY(bool messageIsError READ messageIsError NOTIFY messageChanged)
 
@@ -36,6 +39,8 @@ public:
     int basePrice() const;
     int optionsPrice() const;
     int totalPrice() const;
+    int paymentMethod() const;
+    QVariantMap paymentQuote() const;
     QString message() const;
     bool messageIsError() const;
 
@@ -43,17 +48,21 @@ public:
     Q_INVOKABLE void selectModel(const QString& id);
     Q_INVOKABLE void selectPaint(const QString& id);
     Q_INVOKABLE void setFeature(const QString& id, bool enabled);
+    Q_INVOKABLE void selectPayment(int method);
     Q_INVOKABLE void reset();
     Q_INVOKABLE void save(const QUrl& file);
     Q_INVOKABLE void load(const QUrl& file);
 
 signals:
     void configurationChanged();
+    void paymentChanged();
     void messageChanged();
 
 private:
     void announce(const QString& message, bool error = false);
     Configuration configuration_;
+    PaymentContext payment_;
+    int paymentMethod_ = 0;
     QString message_;
     bool messageIsError_ = false;
 };

@@ -241,7 +241,7 @@ ApplicationWindow {
         contentItem: Label {
             wrapMode: Text.WordWrap
             color: Theme.muted
-            text: qsTr("Restore the Corvette with its studio paint and no added options.")
+            text: qsTr("Restore the Corvette with its studio paint, no added options, and cash payment.")
         }
         footer: Item {
             implicitHeight: 58

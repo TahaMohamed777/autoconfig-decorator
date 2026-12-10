@@ -22,6 +22,7 @@ public:
     Configuration();
     const ConfigurationData& data() const;
     const Car& vehicle() const;
+    const Car& baseVehicle() const;
     const ModelEntry& model() const;
     bool hasFeature(std::string_view id) const;
     bool selectModel(std::string_view id);

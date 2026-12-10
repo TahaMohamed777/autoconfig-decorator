@@ -1,8 +1,10 @@
 # AutoConfig
 
-AutoConfig is a Windows desktop car configurator built with C++17 and Qt Quick. Choose a Chevrolet Corvette, Ford Mustang or BMW M4, select a paint finish, and combine eight options. Watch the quote update as you build, save your configuration to JSON, and inspect the C++ object chain behind the current price.
+AutoConfig is a Windows desktop car configurator built with C++17 and Qt Quick. Choose a Chevrolet Corvette, Ford Mustang or BMW M4, select a paint finish, and combine eight options. Compare cash, installment and bank financing quotes in **Order Summary**. Save your configuration to JSON and inspect the live C++ Decorator chain.
 
 ## Run on Windows
+
+If your copy includes a prebuilt `build-local` folder, launch `build-local\AutoConfig.exe` directly.
 
 ### Prerequisites
 
@@ -48,20 +50,19 @@ With a C++17 toolchain and no Qt, you can check the pricing and configuration mo
 ## Presentation demo
 
 1. Start with the **Corvette** at **$70,000**. Try **Obsidian black**, **Pearl white**, or another paint and move among the front, side, rear and interior views. All four views show the same configuration.
-2. Add **GPS Navigation** in **Technology**, **Leather Seats** in **Interior**, and **Premium Audio System** back in **Technology**. The total is **$74,500**.
+2. Add **GPS Navigation** in **Technology** and **Leather Seats** in **Interior**. The vehicle total is **$73,000**.
 3. Open **Design Pattern Inspector** to see the nested objects. Select **Next step** to follow each `getCost()` call into the base car and each price returning back out. Open **UML class diagram** to connect the objects to their classes.
-4. Remove **GPS Navigation**. The remaining wrappers stay in the same order, and the total becomes **$73,300**.
-5. Confirm the configuration to display the itemized quote. Save it, reset, then load the JSON to restore the saved model, paint and options.
+4. Open **Order Summary** and compare **Cash Payment ($69,350)**, **Installment Payment ($80,300)** and **Bank Financing ($83,950)**. The monthly estimates and adjustment update immediately.
+5. Switch to Mustang to see the factory create a new base model with the same options. Confirm the itemized quote. Save, reset and load the JSON to restore the saved model, paint and options. The payment method is a session preference and resets to Cash when you reset the configuration.
 
 The preview composites changes onto four retouched studio images per model rendered at double the source resolution. Exterior views show the selected paint, forged sports wheels, glass roof, woven carbon trim, and performance brake calipers. The interior shows coordinated paint accents, textured leather upholstery, navigation, a perforated metal speaker grille, and ambient lighting. If an option cannot be seen from the current camera, adding it opens a view where it is visible. Prices, option availability and preview artwork are illustrative.
 
 ## Architecture and coursework
 
-- [Project report and demonstration notes](docs/PROJECT-REPORT.md)
+- [Project report, four UML class diagrams, and demonstration script](docs/PROJECT-REPORT.md)
 - [Decorator UML class diagram](docs/decorator.svg)
-- [Application architecture diagram](docs/architecture.svg)
 - [Vehicle image provenance and preview scope](assets/cars/ASSETS.md)
 
-The `src/components` and `src/decorators` folders contain the pattern classes. The `src/models` folder owns the catalog, active configuration and JSON persistence. `src/controllers` connects the C++ state to `ui`, which contains the QML controls and rendering. `tests` exercises the domain and JSON flow. CTest also checks that the QML application starts.
+The `src/components` folder contains the car products and Factory Method creators. The `src/decorators` and `src/payments` folders contain the Decorator and Strategy classes. The `src/models` folder owns the catalog, active configuration and JSON persistence. `src/controllers` connects the C++ state to `ui`, which contains the QML controls and rendering. `tests` exercises the domain and JSON flow. CTest also checks that the QML application starts.
 
 See [Qt's CMake guide](https://doc.qt.io/qt-6/cmake-build-qml-application.html) for background on the build configuration.

@@ -6,24 +6,22 @@
 
 namespace {
 template<class T>
-CarPtr makeCar() {
-    return std::make_unique<T>();
-}
-
-template<class T>
 CarPtr wrapCar(CarPtr inner) {
     return std::make_unique<T>(std::move(inner));
 }
 }
 
 const std::array<ModelEntry, 3>& models() {
+    static const CorvetteFactory corvetteFactory;
+    static const MustangFactory mustangFactory;
+    static const BMWFactory bmwFactory;
     static const std::array<ModelEntry, 3> entries{{
         {"corvette", "Corvette", "A low, mid-engine sports car with a driver-focused cockpit.",
-         "Mid-engine", "6.2 L V8", "Rear-wheel drive", makeCar<Corvette>},
+         "Mid-engine", "6.2 L V8", "Rear-wheel drive", corvetteFactory},
         {"mustang", "Mustang", "A long-hood grand tourer with the character of an American V8.",
-         "Front-engine", "5.0 L V8", "Rear-wheel drive", makeCar<Mustang>},
+         "Front-engine", "5.0 L V8", "Rear-wheel drive", mustangFactory},
         {"m4", "BMWM4", "A performance coupe with a turbocharged inline-six and a sculpted profile.",
-         "Front-engine", "3.0 L twin-turbo I6", "Rear-wheel drive", makeCar<BMWM4>},
+         "Front-engine", "3.0 L twin-turbo I6", "Rear-wheel drive", bmwFactory},
     }};
     return entries;
 }

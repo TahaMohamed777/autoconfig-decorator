@@ -9,11 +9,18 @@ QString fromText(const char* text) {
     return QString::fromUtf8(text);
 }
 
-QVariantMap modelInfo(const ModelEntry& entry) {
-    const auto car = entry.create();
+QString formatCents(int cents) {
+    const QLocale usd(QLocale::English, QLocale::UnitedStates);
+    const int absoluteCents = cents < 0 ? -cents : cents;
+    return (cents < 0 ? QStringLiteral("−$") : QStringLiteral("$"))
+        + usd.toString(absoluteCents / 100) + QStringLiteral(".")
+        + QString::number(absoluteCents % 100).rightJustified(2, QLatin1Char('0'));
+}
+
+QVariantMap modelInfo(const ModelEntry& entry, const Car& base) {
     return {
         {"id", fromText(entry.id)},
-        {"name", QString::fromStdString(car->getDescription())},
+        {"name", QString::fromStdString(base.getDescription())},
         {"description", fromText(entry.description)},
         {"layout", fromText(entry.layout)},
         {"engine", fromText(entry.engine)},
@@ -22,18 +29,21 @@ QVariantMap modelInfo(const ModelEntry& entry) {
 }
 }
 
-ConfiguratorController::ConfiguratorController(QObject* parent) : QObject(parent) {}
+ConfiguratorController::ConfiguratorController(QObject* parent) : QObject(parent) {
+    connect(this, &ConfiguratorController::configurationChanged,
+            this, &ConfiguratorController::paymentChanged);
+}
 
 QVariantList ConfiguratorController::carModels() const {
     QVariantList list;
     for (const auto& entry : models()) {
-        list.append(modelInfo(entry));
+        list.append(modelInfo(entry, *entry.factory.createCar()));
     }
     return list;
 }
 
 QVariantMap ConfiguratorController::car() const {
-    return modelInfo(configuration_.model());
+    return modelInfo(configuration_.model(), configuration_.baseVehicle());
 }
 
 QVariantList ConfiguratorController::options() const {
@@ -89,7 +99,7 @@ QString ConfiguratorController::description() const {
 }
 
 int ConfiguratorController::basePrice() const {
-    return configuration_.model().create()->getCost();
+    return configuration_.baseVehicle().getCost();
 }
 
 int ConfiguratorController::optionsPrice() const {
@@ -98,6 +108,24 @@ int ConfiguratorController::optionsPrice() const {
 
 int ConfiguratorController::totalPrice() const {
     return configuration_.vehicle().getCost();
+}
+
+int ConfiguratorController::paymentMethod() const {
+    return paymentMethod_;
+}
+
+// Quote the full price returned by the outermost decorator.
+QVariantMap ConfiguratorController::paymentQuote() const {
+    const auto quote = payment_.calculatePayment(totalPrice());
+    return {
+        {"vehicle", formatCents(quote.vehicleCents)},
+        {"adjustment", (quote.adjustmentCents > 0 ? QStringLiteral("+") : QString())
+            + formatCents(quote.adjustmentCents)},
+        {"discount", quote.adjustmentCents < 0},
+        {"payable", formatCents(quote.payableCents)},
+        {"months", quote.months},
+        {"monthly", formatCents(quote.monthlyCents)},
+    };
 }
 
 QString ConfiguratorController::message() const {
@@ -130,8 +158,32 @@ void ConfiguratorController::setFeature(const QString& id, bool enabled) {
     }
 }
 
+// Change only the payment algorithm. The configured car stays in place.
+void ConfiguratorController::selectPayment(int method) {
+    if (method == paymentMethod_) {
+        return;
+    }
+    switch (method) {
+    case 0:
+        payment_.setStrategy(std::make_unique<CashPayment>());
+        break;
+    case 1:
+        payment_.setStrategy(std::make_unique<InstallmentPayment>());
+        break;
+    case 2:
+        payment_.setStrategy(std::make_unique<BankFinancing>());
+        break;
+    default:
+        return;
+    }
+    paymentMethod_ = method;
+    emit paymentChanged();
+}
+
 void ConfiguratorController::reset() {
     configuration_.reset();
+    payment_ = PaymentContext{};
+    paymentMethod_ = 0;
     emit configurationChanged();
     announce(QStringLiteral("Configuration reset."));
 }

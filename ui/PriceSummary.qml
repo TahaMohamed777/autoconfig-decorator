@@ -71,9 +71,9 @@ ColumnLayout {
         font.pixelSize: 12
         wrapMode: Text.WordWrap
     }
-    Label {
-        text: qsTr("Illustrative prices in USD")
-        color: Theme.muted
-        font.pixelSize: 12
+    PaymentSection {
+        Layout.fillWidth: true
+        controller: summary.controller
+        compact: summary.compact
     }
 }

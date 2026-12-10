@@ -1,5 +1,6 @@
 #include "decorators/Options.hpp"
 #include "models/Configuration.hpp"
+#include "payments/PaymentStrategy.hpp"
 
 #include <iostream>
 #include <stdexcept>
@@ -13,9 +14,12 @@ void require(bool condition, const char* message) {
 }
 
 void baseCarPricing() {
-    require(Corvette().getCost() == 70'000, "Corvette base price");
-    require(Mustang().getCost() == 45'000, "Mustang base price");
-    require(BMWM4().getCost() == 80'000, "BMW M4 base price");
+    const auto corvette = CorvetteFactory().createCar();
+    const auto mustang = MustangFactory().createCar();
+    const auto bmw = BMWFactory().createCar();
+    require(dynamic_cast<const Corvette*>(corvette.get()) && corvette->getCost() == 70'000, "Corvette product");
+    require(dynamic_cast<const Mustang*>(mustang.get()) && mustang->getCost() == 45'000, "Mustang product");
+    require(dynamic_cast<const BMWM4*>(bmw.get()) && bmw->getCost() == 80'000, "BMW M4 product");
 }
 
 void singleAndMultipleDecorators() {
@@ -69,6 +73,34 @@ void duplicatesAndInvalidData() {
             "Invalid changes preserve last valid state");
 }
 
+void paymentSwitching() {
+    Configuration config;
+    config.setFeature("gps", true);
+    config.setFeature("leather", true);
+    const auto* customized = &config.vehicle();
+    PaymentContext payment;
+    const auto cash = payment.calculatePayment(customized->getCost());
+    require(cash.vehicleCents == 7'300'000 && cash.adjustmentCents == -365'000 &&
+            cash.payableCents == 6'935'000 && cash.months == 0 && cash.monthlyCents == 0,
+            "Cash discount on the customized total");
+
+    payment.setStrategy(std::make_unique<InstallmentPayment>());
+    const auto installments = payment.calculatePayment(customized->getCost());
+    require(installments.adjustmentCents == 730'000 && installments.payableCents == 8'030'000 &&
+            installments.months == 24 && installments.monthlyCents == 334'583, "24-month installment quote");
+
+    payment.setStrategy(std::make_unique<BankFinancing>());
+    const auto bank = payment.calculatePayment(customized->getCost());
+    require(bank.adjustmentCents == 1'095'000 && bank.payableCents == 8'395'000 &&
+            bank.months == 36 && bank.monthlyCents == 233'194, "36-month financing quote");
+    require(&config.vehicle() == customized && config.chain().size() == 3, "Payment preserves the decorated car");
+
+    config.selectModel("mustang");
+    require(config.baseVehicle().getCost() == 45'000 && config.vehicle().getCost() == 48'000 &&
+            payment.calculatePayment(config.vehicle().getCost()).payableCents == 5'520'000,
+            "Changing model requotes with the active strategy and retained options");
+}
+
 void allOptions() {
     Configuration config;
     for (const auto& option : features()) {
@@ -86,7 +118,8 @@ int main() {
         modelPaintAndReset();
         duplicatesAndInvalidData();
         allOptions();
-        std::cout << "Passed six core test groups.\n";
+        paymentSwitching();
+        std::cout << "Passed seven core test groups.\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

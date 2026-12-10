@@ -5,10 +5,25 @@
 #include <QDebug>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QTimer>
 
 namespace {
+// Repeater delegates belong to the visual tree and can have a different QObject parent.
+QQuickItem* findVisualItem(QQuickItem* item, const QString& name) {
+    if (item->objectName() == name) {
+        return item;
+    }
+    for (auto* child : item->childItems()) {
+        if (auto* found = findVisualItem(child, name)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 bool verifyVehiclePreviews(CarImageProvider& images) {
     for (const auto* name : {"forged-wheel", "leather-grain", "speaker-mesh", "carbon-weave"}) {
         const QImage material(QStringLiteral(":/autoconfig/assets/cars/finishes/%1.png")
@@ -72,15 +87,35 @@ int main(int argc, char* argv[]) {
             root->setProperty("category", QStringLiteral("Technology"));
             controller.setFeature("gps", true);
             controller.setFeature("leather", true);
-            controller.setFeature("audio", true);
             root->setProperty("category", QStringLiteral("Order Summary"));
         });
         QTimer::singleShot(700, &app, [&app, &qmlWarning, root, &controller] {
-            const auto displayedTotal = root->property("displayedTotal").toString();
-            const bool passed = !qmlWarning && displayedTotal == "$74,500" && controller.totalPrice() == 74'500;
+            auto* payable = root->findChild<QObject*>(QStringLiteral("displayedPayable"));
+            auto* monthly = root->findChild<QObject*>(QStringLiteral("displayedMonthly"));
+            auto* window = qobject_cast<QQuickWindow*>(root);
+            auto* installments = findVisualItem(window->contentItem(), QStringLiteral("paymentMethod1"));
+            auto* bank = findVisualItem(window->contentItem(), QStringLiteral("paymentMethod2"));
+            const auto payableIs = [payable](const QString& amount) {
+                return payable && payable->property("text").toString() == amount;
+            };
+            const auto monthlyHas = [monthly](const QString& amount) {
+                return monthly && monthly->property("visible").toBool()
+                    && monthly->property("text").toString().contains(amount);
+            };
+            const bool cashPassed = payableIs(QStringLiteral("$69,350.00"))
+                && monthly && !monthly->property("visible").toBool();
+            const bool installmentsPassed = installments && QMetaObject::invokeMethod(installments, "clicked")
+                && payableIs(QStringLiteral("$80,300.00")) && monthlyHas(QStringLiteral("$3,345.83"));
+            const bool bankPassed = bank && QMetaObject::invokeMethod(bank, "clicked")
+                && payableIs(QStringLiteral("$83,950.00")) && monthlyHas(QStringLiteral("$2,331.94"));
+            controller.selectModel(QStringLiteral("mustang"));
+            const bool requotePassed = payableIs(QStringLiteral("$55,200.00")) && controller.totalPrice() == 48'000;
+            const bool passed = !qmlWarning && cashPassed && installmentsPassed && bankPassed && requotePassed;
             if (!passed) {
-                qWarning() << "AutoConfig smoke check failed. UI total:" << displayedTotal
-                           << "C++ total:" << controller.totalPrice() << "QML warnings:" << qmlWarning;
+                qWarning() << "AutoConfig smoke check failed (cash, installments, bank, requote, warnings):"
+                           << cashPassed << installmentsPassed << bankPassed << requotePassed << qmlWarning
+                           << "Payment controls found:" << (installments != nullptr) << (bank != nullptr)
+                           << "Active method:" << controller.paymentMethod() << "Quote:" << controller.paymentQuote();
             }
             app.exit(passed ? 0 : 1);
         });

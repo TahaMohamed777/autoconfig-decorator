@@ -11,6 +11,7 @@ add_library(autoconfig_core
     src/decorators/CarDecorator.cpp
     src/models/Catalog.cpp
     src/models/Configuration.cpp
+    src/payments/PaymentStrategy.cpp
 )
 target_include_directories(autoconfig_core PUBLIC src)
 
@@ -44,6 +45,7 @@ if(AUTOCONFIG_BUILD_UI)
         ui/Gallery.qml
         ui/FeaturePanel.qml
         ui/PriceSummary.qml
+        ui/PaymentSection.qml
         ui/PatternInspector.qml
         ui/DecoratorChain.qml
         ui/Theme.qml

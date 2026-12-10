@@ -1,5 +1,6 @@
 #pragma once
 
+#include "components/CarFactory.hpp"
 #include "decorators/CarDecorator.hpp"
 
 #include <array>
@@ -12,7 +13,7 @@ struct ModelEntry {
     const char* layout;
     const char* engine;
     const char* drive;
-    CarPtr (*create)();
+    const CarFactory& factory;
 };
 
 struct FeatureEntry {

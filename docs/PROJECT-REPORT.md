@@ -2,58 +2,197 @@
 
 ## Problem Description
 
-A buyer needs to compare car models and understand the effect of each optional feature on the price. A configurator must support arbitrary combinations, show the effect of removing an option and restore a saved configuration reliably. Creating a car subclass for every option combination would make the design difficult to extend.
+A buyer needs to compare car models, combine options, and see how a payment method changes the final quote. The configurator needs to create the selected model, price any combination of options, and change payment methods while keeping the customized car available.
 
 ## Application Overview
 
-AutoConfig is a local C++17 and Qt 6 desktop app. It offers a Corvette, Mustang and BMW M4, nine paint choices, four synchronized photo views per model, and eight options. It shows an itemized USD quote, saves and restores choices in JSON, and displays the nested object chain in the Design Pattern Inspector. The gallery composites changes onto the corresponding studio views. Preview images and prices are illustrative.
+AutoConfig is a C++17 and Qt 6 desktop application for Windows. It offers a Chevrolet Corvette, Ford Mustang, and BMW M4, with nine paint choices, four synchronized photo views per model, and eight options. The Design Pattern Inspector shows the live Decorator chain. Order Summary compares three payment methods and shows the final payable amount and monthly estimate. Configuration files save the model, paint, and ordered options. Prices and payment terms are illustrative.
 
-## Selected Design Pattern
+## Selected Design Patterns
 
-**Decorator** keeps the common Car contract available while allowing independent features to be stacked at runtime. GPS, upholstery and audio can each contribute a description and price while preserving the behavior supplied by the base component and inner wrappers.
+| Pattern | Type | Responsibility |
+| --- | --- | --- |
+| Factory Method | Creational | Create the base car selected by the user. |
+| Decorator | Structural | Add independently priced options by wrapping the car. |
+| Strategy | Behavioral | Apply a payment calculation to the customized vehicle price. |
 
 ## Design Problem
 
-Delivering any combination through inheritance alone would require subclasses for combinations such as CorvetteWithGPSAndLeather, repeated across models. Centralized option conditionals would also tie every pricing rule to the configuration manager. Wrapping a `Car` lets the configurator handle every model and decorated combination through the same interface.
+- **Factory Method.** The configuration needs to assemble every selected model through the same workflow. Each creator owns the decision about which concrete product it constructs. The catalog maps model IDs to factories and `Configuration` calls the virtual `createCar()` method.
+- **Decorator.** A subclass for every options combination would multiply the number of classes across models. Each wrapper adds one cost and description while preserving the `Car` interface. The same feature class can wrap any model or decorated car.
+- **Strategy.** Payment methods have different calculations and terms. Each method implements one calculation behind `PaymentStrategy`. The controller can change the active strategy without discarding the selected car, paint, or features.
 
 ## Pattern Components and Roles
 
-| Pattern role | Implementation | Responsibility |
+| Pattern participant | C++ class | Responsibility |
 | --- | --- | --- |
-| Component | `Car` | Defines `getDescription()` and `getCost()`. |
-| Concrete components | `Corvette`, `Mustang`, `BMWM4` | Supply the base model description and price. |
-| Abstract decorator | `CarDecorator` | Implements `Car`, owns another `Car` through a unique pointer, delegates both operations, and extends their results using the concrete decorator's details. |
-| Concrete decorators | `GPSDecorator`, `SunroofDecorator`, `LeatherSeatsDecorator`, `PremiumAudioDecorator`, `SportsWheelsDecorator`, `CarbonFiberDecorator`, `AmbientLightingDecorator`, `PerformanceDecorator` | Each supplies its own name, fee and catalog metadata. |
-| Client | `Configuration` | Instantiates a base car and rebuilds an ordered chain when options change. |
-| Presentation adapter | `ConfiguratorController` | Exposes validated state and calculated prices to QML. |
+| Abstract product and component | `Car` | Defines `getDescription()` and `getCost()`. |
+| Concrete products and components | `Corvette`, `Mustang`, `BMWM4` | Supply base names and prices of $70,000, $45,000, and $80,000 respectively. |
+| Abstract creator | `CarFactory` | Defines the virtual `createCar()` factory method. |
+| Concrete creators | `CorvetteFactory`, `MustangFactory`, `BMWFactory` | Construct a Corvette, Mustang, or BMW M4 respectively and return it through the `Car` interface. |
+| Abstract decorator | `CarDecorator` | Owns the wrapped `Car`, delegates to it, and extends its description and price. |
+| Concrete decorators | `GPSDecorator`, `SunroofDecorator`, `LeatherSeatsDecorator`, `PremiumAudioDecorator` | Supply GPS navigation, a glass roof, leather upholstery, and premium audio details and fees, respectively. |
+| Concrete decorators | `SportsWheelsDecorator`, `CarbonFiberDecorator`, `AmbientLightingDecorator`, `PerformanceDecorator` | Supply sports wheels, carbon-fiber trim, ambient lighting, and a performance package, respectively. |
+| Strategy interface | `PaymentStrategy` | Defines `calculatePayment(vehicleDollars)`. |
+| Concrete strategies | `CashPayment`, `InstallmentPayment`, `BankFinancing` | Apply a 5% discount, a 10% fee over 24 months, or a 15% fee over 36 months, respectively. |
+| Strategy context | `PaymentContext` | Owns the active strategy, replaces it through `setStrategy()`, and delegates quote calculation. |
+| Strategy result | `PaymentQuote` | Carries the original price, signed adjustment, final amount, term, and monthly estimate. Money is stored as integer cents. |
+| Configuration client | `Configuration` | Validates IDs, obtains the product from a factory, and rebuilds the decorator chain when needed. |
+| Catalog entry | `ModelEntry` | Associates a model ID and gallery specifications with a `CarFactory`. |
+| Presentation adapter | `ConfiguratorController` | Connects QML selections to the configuration and payment context, and supplies formatted quotes to the UI. |
 
-## UML Class Diagram
+## UML Class Diagrams
 
-![UML class diagram](decorator.svg)
+### Factory Method
 
-The hollow arrows show inheritance. The filled diamond shows that a decorator owns one wrapped Car. This mirrors the course's Beverage and CondimentDecorator example. A `CarDecorator` **is a** `Car` by inheritance and **has a** `Car` by composition. The contained object can itself be another decorator, which gives the chain its behavior.
+```mermaid
+classDiagram
+    direction LR
+    class CarFactory {
+        <<abstract>>
+        +createCar() CarPtr
+    }
+    class Car {
+        <<abstract>>
+        +getDescription() string
+        +getCost() int
+    }
+    CarFactory <|-- CorvetteFactory
+    CarFactory <|-- MustangFactory
+    CarFactory <|-- BMWFactory
+    Car <|-- Corvette
+    Car <|-- Mustang
+    Car <|-- BMWM4
+    ModelEntry --> CarFactory : selects creator
+    Configuration ..> ModelEntry : reads catalog
+    CorvetteFactory ..> Corvette : creates
+    MustangFactory ..> Mustang : creates
+    BMWFactory ..> BMWM4 : creates
+```
+
+### Decorator
+
+```mermaid
+classDiagram
+    class Car {
+        <<abstract>>
+        +getDescription() string
+        +getCost() int
+    }
+    class CarDecorator {
+        <<abstract>>
+        +getDescription() string
+        +getCost() int
+        +wrappedCar() Car
+        +details() FeatureDetails
+    }
+    Car <|-- Corvette
+    Car <|-- Mustang
+    Car <|-- BMWM4
+    Car <|-- CarDecorator
+    CarDecorator *-- "1" Car : wraps
+    CarDecorator <|-- GPSDecorator
+    CarDecorator <|-- SunroofDecorator
+    CarDecorator <|-- LeatherSeatsDecorator
+    CarDecorator <|-- PremiumAudioDecorator
+    CarDecorator <|-- SportsWheelsDecorator
+    CarDecorator <|-- CarbonFiberDecorator
+    CarDecorator <|-- AmbientLightingDecorator
+    CarDecorator <|-- PerformanceDecorator
+```
+
+[Open the Decorator diagram used in the app.](decorator.svg)
+
+### Strategy
+
+```mermaid
+classDiagram
+    direction LR
+    class PaymentContext {
+        +setStrategy(strategy)
+        +calculatePayment(vehicleDollars) PaymentQuote
+    }
+    class PaymentStrategy {
+        <<abstract>>
+        +calculatePayment(vehicleDollars) PaymentQuote
+    }
+    class PaymentQuote {
+        +vehicleCents int
+        +adjustmentCents int
+        +payableCents int
+        +months int
+        +monthlyCents int
+    }
+    PaymentContext *-- "1" PaymentStrategy : delegates to
+    PaymentStrategy <|-- CashPayment
+    PaymentStrategy <|-- InstallmentPayment
+    PaymentStrategy <|-- BankFinancing
+    PaymentStrategy ..> PaymentQuote : returns
+```
+
+### Integrated class diagram
+
+The diagram shows the Corvette with GPS and leather seats as an example. The catalogs can select any of the three factories and any of the eight decorators.
+
+```mermaid
+classDiagram
+    ConfiguratorController *-- Configuration : owns vehicle choices
+    ConfiguratorController *-- PaymentContext : owns payment choice
+    Configuration ..> ModelEntry : looks up car model
+    ModelEntry --> CarFactory : references
+    CarFactory <|-- CorvetteFactory
+    CorvetteFactory ..> Corvette : creates
+    Configuration *-- "1" Car : owns configured car
+    Car <|-- Corvette
+    Car <|-- CarDecorator
+    CarDecorator *-- "1" Car : wraps
+    CarDecorator <|-- GPSDecorator
+    CarDecorator <|-- LeatherSeatsDecorator
+    ConfiguratorController ..> Car : reads getCost
+    PaymentContext *-- "1" PaymentStrategy : delegates
+    PaymentStrategy <|-- CashPayment
+    PaymentStrategy <|-- InstallmentPayment
+    PaymentStrategy <|-- BankFinancing
+    PaymentStrategy ..> PaymentQuote : returns
+```
 
 ## Implementation
 
-The pattern classes are in [src/components](../src/components) and [src/decorators](../src/decorators). The [catalog and configuration model](../src/models) create the chain from IDs and manage persistence. The [README](../README.md) gives Windows build and run steps.
+The complete source and report are in the [AutoConfig GitHub repository](https://github.com/TahaMohamed777/autoconfig-decorator). Follow the [README](../README.md) to build with Qt Creator or PowerShell and run CTest.
 
-![Architecture diagram](architecture.svg)
+- [Factory Method code](../src/components/CarFactory.hpp)
+- [Decorator code](../src/decorators)
+- [Strategy code](../src/payments)
+- [Configuration and catalog](../src/models)
+- [Controller and QML integration](../src/controllers/ConfiguratorController.cpp)
 
 ## Component Interaction
 
-1. The user adds GPS Navigation in QML. The controller forwards its option ID to `Configuration`.
-2. The model validates the ID, updates the ordered selection, creates a fresh Corvette and applies each selected wrapper from the catalog.
-3. The controller calls `getCost()` on the outermost `Car`. Each wrapper asks its inner object for the running price and adds its own fee.
-4. The controller emits a change signal. QML refreshes the total and requests a photo using the current model, camera, paint and option IDs. The inspector walks the actual object chain and lets the user step through each call and return using the decorators' real subtotals.
-5. Removing a feature rebuilds the chain by replaying the remaining IDs. Loading applies the same validation and chain construction to saved IDs. Saved files carry a version, model, paint and ordered option IDs. The domain model recalculates all prices.
+1. The user selects a car. The controller passes its ID to `Configuration`. The catalog supplies the corresponding factory and `createCar()` constructs the base product.
+2. `Configuration` wraps the base car with the selected options in selection order. The outermost `Car` returns its total by delegating inward and adding each fee while the calls return.
+3. The controller passes that total to `PaymentContext`. The active strategy returns the payment adjustment, final payable amount, and monthly estimate. QML displays the returned values.
+4. Selecting a different payment method replaces the strategy only. Changing the car or features also refreshes the quote with the selected payment method. Loading a vehicle from JSON preserves the current payment selection. Reset returns to the default Corvette and cash payment.
 
-## Benefits of Using the Pattern
+## Benefits of Using the Patterns
 
-- **Open/Closed Principle.** A new feature can be implemented as a new decorator and registered in the catalog. The base models, configuration algorithm and other options keep their existing code.
-- **Low coupling.** The UI reads a controller interface. Each base car implements just the shared Car contract.
-- **High cohesion.** Each option defines one feature's metadata and cost. The abstract decorator owns the shared delegation logic. Configuration owns selection and chain assembly.
-- **Ownership.** Virtual destruction and unique ownership release the entire chain together.
+- **Low coupling.** Vehicle assembly uses `CarFactory` and `Car`. The payment context accepts any `PaymentStrategy` and receives a price independent of the model and options. QML delegates calculations to C++.
+- **High cohesion.** Creators build base products, decorators price individual features, and strategies calculate one payment method each.
+- **Extensibility.** A new model can supply a product, factory, and catalog entry. A new option adds a decorator and catalog entry. A new payment method adds a strategy and a selectable control.
+
+## Demonstration
+
+1. Choose **Chevrolet Corvette** ($70,000). Select **GPS Navigation** (+$1,200) and **Leather Seats** (+$1,800).
+2. Open **Design Pattern Inspector** and step through the wrappers. The configured vehicle costs **$73,000**.
+3. Open **Order Summary** and switch between the three methods. The paint, options, gallery, and Decorator chain keep the selected configuration.
+
+| Payment method | Adjustment | Final payable | Monthly estimate |
+| --- | ---: | ---: | ---: |
+| Cash Payment | −$3,650.00 | $69,350.00 | Paid in full |
+| Installment Payment | +$7,300.00 | $80,300.00 | $3,345.83 for 24 months |
+| Bank Financing | +$10,950.00 | $83,950.00 | $2,331.94 for 36 months |
+
+Monthly estimates are rounded to the nearest cent. The final payable amount is calculated before dividing by the term.
 
 ## Conclusion
 
-AutoConfig demonstrates runtime composition through visible changes in the quote and its object chain. The demonstration combines GPS, leather seats and premium audio on a Corvette for **$74,500**, then removes GPS for a new total of **$73,300**. Its test suite covers pricing, construction and removal, model changes, reset, duplicate prevention, JSON round trips and invalid files.
+AutoConfig combines creational, structural, and behavioral patterns in one workflow. Factory Method creates the selected base model, Decorator adds features and calculates the vehicle price, and Strategy turns that price into a payment quote. The tests cover the three concrete factory products, decorator pricing, payment calculations, JSON save and load, live previews, and payment changes in the QML order summary.
