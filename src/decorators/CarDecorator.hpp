@@ -12,7 +12,6 @@ struct FeatureDetails {
     int cost;
 };
 
-// Adds one option to a wrapped car while keeping the same interface.
 class CarDecorator : public Car {
 public:
     explicit CarDecorator(CarPtr car);

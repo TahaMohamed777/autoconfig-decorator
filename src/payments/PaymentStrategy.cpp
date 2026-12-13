@@ -13,7 +13,6 @@ PaymentQuote InstallmentPayment::calculatePayment(int vehicleDollars) const {
     const int feeCents = vehicleDollars * 10;
     const int payableCents = vehicleCents + feeCents;
     const int months = 24;
-    // Adding half the divisor rounds the estimate to the nearest cent.
     return {vehicleCents, feeCents, payableCents, months, (payableCents + months / 2) / months};
 }
 

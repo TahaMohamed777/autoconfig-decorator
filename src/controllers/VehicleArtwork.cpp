@@ -64,7 +64,6 @@ public:
         if (texture_.isNull()) {
             return 0.f;
         }
-        // Mirror at tile boundaries to keep transitions continuous.
         const auto reflected = [](int position, int size) {
             const int tile = position % (size * 2);
             return tile < size ? tile : size * 2 - tile - 1;
@@ -94,7 +93,6 @@ float softCoverage(const QImage& mask, int x, int y) {
         const auto* row = reinterpret_cast<const QRgb*>(mask.constScanLine(y));
         return qAlpha(row[x]);
     };
-    // Feather the edge to keep photographed seams from looking hard-painted.
     const int center = alpha(x, y);
     const int cardinal = alpha(x - 3, y) + alpha(x + 3, y) + alpha(x, y - 3) + alpha(x, y + 3);
     if (center == 255 && cardinal == 4 * 255) {

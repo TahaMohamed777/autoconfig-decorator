@@ -114,7 +114,6 @@ int ConfiguratorController::paymentMethod() const {
     return paymentMethod_;
 }
 
-// Quote the full price returned by the outermost decorator.
 QVariantMap ConfiguratorController::paymentQuote() const {
     const auto quote = payment_.calculatePayment(totalPrice());
     return {
@@ -158,7 +157,6 @@ void ConfiguratorController::setFeature(const QString& id, bool enabled) {
     }
 }
 
-// Change only the payment algorithm. The configured car stays in place.
 void ConfiguratorController::selectPayment(int method) {
     if (method == paymentMethod_) {
         return;

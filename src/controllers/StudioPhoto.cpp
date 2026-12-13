@@ -35,7 +35,6 @@ QImage polish(const QImage& original) {
     return result;
 }
 
-// Cubic filtering retains fine edges better than stretching the source in QML.
 QRgb cubicPixel(QRgb a, QRgb b, QRgb c, QRgb d, bool late) {
     const auto blend = [late](int a, int b, int c, int d) {
         const int result = late ? (-3 * a + 29 * b + 111 * c - 9 * d)

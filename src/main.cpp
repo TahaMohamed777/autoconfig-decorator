@@ -11,7 +11,6 @@
 #include <QTimer>
 
 namespace {
-// Repeater delegates belong to the visual tree and can have a different QObject parent.
 QQuickItem* findVisualItem(QQuickItem* item, const QString& name) {
     if (item->objectName() == name) {
         return item;

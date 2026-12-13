@@ -16,7 +16,6 @@ const Car& Configuration::vehicle() const {
     return *car_;
 }
 
-// Follow the wrapped cars to read the base model already in use.
 const Car& Configuration::baseVehicle() const {
     const Car* current = car_.get();
     while (const auto* decorator = dynamic_cast<const CarDecorator*>(current)) {
@@ -70,7 +69,6 @@ bool Configuration::replace(ConfigurationData next) {
     if (!selected || !hasPaint(next.paint)) {
         return false;
     }
-    // Create the base product through the selected factory, then wrap it.
     auto car = selected->factory.createCar();
     std::unordered_set<std::string> seen;
     for (const auto& id : next.features) {
